@@ -1,0 +1,333 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+
+st.set_page_config(
+    page_title="EV vs ICE Cost Comparison",
+    page_icon="⚡",
+    layout="wide",
+)
+
+# -----------------------------
+# Helpers
+# -----------------------------
+def inr(value):
+    """Format a number as Indian Rupees."""
+    return f"₹{value:,.0f}"
+
+def inr_per_km(value):
+    return f"₹{value:,.2f}/km"
+
+def safe_divide(a, b):
+    return a / b if b else 0.0
+
+# -----------------------------
+# Header
+# -----------------------------
+st.title("⚡ EV vs ICE Vehicle Cost Comparison")
+st.caption(
+    "Compare running and maintenance costs over your chosen ownership period. "
+    "Change the assumptions in the sidebar to update the dashboard instantly."
+)
+
+# -----------------------------
+# Inputs
+# -----------------------------
+st.sidebar.header("Driving assumptions")
+daily_km = st.sidebar.number_input(
+    "Daily distance (km)", min_value=1, max_value=2000, value=100, step=5
+)
+ownership_years = st.sidebar.slider(
+    "Ownership period (years)", min_value=1, max_value=15, value=5
+)
+days_per_year = st.sidebar.number_input(
+    "Driving days per year", min_value=1, max_value=366, value=365
+)
+
+st.sidebar.header("ICE vehicle")
+ice_mileage = st.sidebar.number_input(
+    "ICE mileage (km per litre)", min_value=0.1, value=12.0, step=0.5
+)
+petrol_price = st.sidebar.number_input(
+    "Fuel price (₹ per litre)", min_value=0.0, value=96.0, step=1.0
+)
+ice_maintenance = st.sidebar.number_input(
+    "ICE maintenance (₹ per km)", min_value=0.0, value=0.50, step=0.05,
+    format="%.2f"
+)
+
+st.sidebar.header("EV")
+ev_energy_per_100km = st.sidebar.number_input(
+    "EV energy use (units per 100 km)", min_value=0.1, value=25.0, step=0.5
+)
+electricity_price = st.sidebar.number_input(
+    "Electricity price (₹ per unit)", min_value=0.0, value=13.0, step=0.5
+)
+ev_maintenance = st.sidebar.number_input(
+    "EV maintenance (₹ per km)", min_value=0.0, value=0.20, step=0.05,
+    format="%.2f"
+)
+
+st.sidebar.header("Optional purchase-cost comparison")
+include_purchase = st.sidebar.checkbox("Include vehicle purchase price")
+ice_purchase = 0.0
+ev_purchase = 0.0
+if include_purchase:
+    ice_purchase = st.sidebar.number_input(
+        "ICE purchase price (₹)", min_value=0.0, value=800000.0, step=10000.0
+    )
+    ev_purchase = st.sidebar.number_input(
+        "EV purchase price (₹)", min_value=0.0, value=1200000.0, step=10000.0
+    )
+
+# -----------------------------
+# Calculations
+# -----------------------------
+total_days = ownership_years * days_per_year
+total_distance = daily_km * total_days
+
+ice_fuel_per_km = safe_divide(petrol_price, ice_mileage)
+ev_energy_cost_per_km = safe_divide(ev_energy_per_100km * electricity_price, 100)
+
+ice_total_per_km = ice_fuel_per_km + ice_maintenance
+ev_total_per_km = ev_energy_cost_per_km + ev_maintenance
+
+ice_daily_fuel = ice_fuel_per_km * daily_km
+ice_daily_maintenance = ice_maintenance * daily_km
+ice_daily_total = ice_total_per_km * daily_km
+
+ev_daily_energy = ev_energy_cost_per_km * daily_km
+ev_daily_maintenance = ev_maintenance * daily_km
+ev_daily_total = ev_total_per_km * daily_km
+
+daily_savings = ice_daily_total - ev_daily_total
+monthly_savings = daily_savings * 30
+annual_savings = daily_savings * days_per_year
+
+ice_fuel_lifetime = ice_fuel_per_km * total_distance
+ice_maintenance_lifetime = ice_maintenance * total_distance
+ice_running_lifetime = ice_total_per_km * total_distance
+
+ev_energy_lifetime = ev_energy_cost_per_km * total_distance
+ev_maintenance_lifetime = ev_maintenance * total_distance
+ev_running_lifetime = ev_total_per_km * total_distance
+
+ice_tco = ice_running_lifetime + ice_purchase
+ev_tco = ev_running_lifetime + ev_purchase
+lifetime_savings = ice_tco - ev_tco
+running_savings = ice_running_lifetime - ev_running_lifetime
+savings_percent = safe_divide(ice_total_per_km - ev_total_per_km, ice_total_per_km) * 100
+
+# -----------------------------
+# KPI cards
+# -----------------------------
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Daily EV savings", inr(daily_savings), f"{savings_percent:.2f}% lower running cost")
+c2.metric(f"{ownership_years}-year running-cost savings", inr(running_savings))
+c3.metric("Total distance", f"{total_distance:,.0f} km")
+c4.metric("Savings per km", inr_per_km(ice_total_per_km - ev_total_per_km))
+
+if daily_savings < 0:
+    st.warning("With the current assumptions, the EV costs more to run than the ICE vehicle.")
+elif daily_savings == 0:
+    st.info("With the current assumptions, both vehicles have the same running cost.")
+
+# -----------------------------
+# Per-km and daily breakdown
+# -----------------------------
+st.subheader("1. Running-cost breakdown")
+left, right = st.columns(2)
+
+with left:
+    st.markdown("**Cost per kilometre**")
+    per_km_df = pd.DataFrame({
+        "Cost component": ["Fuel / energy", "Maintenance", "Total running cost"],
+        "ICE vehicle": [ice_fuel_per_km, ice_maintenance, ice_total_per_km],
+        "EV": [ev_energy_cost_per_km, ev_maintenance, ev_total_per_km],
+    })
+    st.dataframe(
+        per_km_df.style.format({
+            "ICE vehicle": "₹{:.2f}",
+            "EV": "₹{:.2f}",
+        }),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+with right:
+    st.markdown("**Daily cost**")
+    daily_df = pd.DataFrame({
+        "Cost component": ["Fuel / energy", "Maintenance", "Total daily cost"],
+        "ICE vehicle": [ice_daily_fuel, ice_daily_maintenance, ice_daily_total],
+        "EV": [ev_daily_energy, ev_daily_maintenance, ev_daily_total],
+    })
+    st.dataframe(
+        daily_df.style.format({
+            "ICE vehicle": "₹{:,.2f}",
+            "EV": "₹{:,.2f}",
+        }),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+# -----------------------------
+# Ownership-period comparison
+# -----------------------------
+st.subheader(f"2. {ownership_years}-year cost projection")
+projection_df = pd.DataFrame({
+    "Cost component": ["Fuel / electricity", "Maintenance", "Total running cost"],
+    "ICE vehicle": [ice_fuel_lifetime, ice_maintenance_lifetime, ice_running_lifetime],
+    "EV": [ev_energy_lifetime, ev_maintenance_lifetime, ev_running_lifetime],
+})
+projection_df["Savings with EV"] = projection_df["ICE vehicle"] - projection_df["EV"]
+
+if include_purchase:
+    purchase_row = pd.DataFrame({
+        "Cost component": ["Purchase price"],
+        "ICE vehicle": [ice_purchase],
+        "EV": [ev_purchase],
+        "Savings with EV": [ice_purchase - ev_purchase],
+    })
+    total_row = pd.DataFrame({
+        "Cost component": ["Total cost of ownership"],
+        "ICE vehicle": [ice_tco],
+        "EV": [ev_tco],
+        "Savings with EV": [lifetime_savings],
+    })
+else:
+    total_row = pd.DataFrame({
+        "Cost component": ["Total running cost"],
+        "ICE vehicle": [ice_running_lifetime],
+        "EV": [ev_running_lifetime],
+        "Savings with EV": [running_savings],
+    })
+
+display_projection = pd.concat(
+    [projection_df, purchase_row, total_row] if include_purchase
+    else [projection_df, total_row],
+    ignore_index=True,
+)
+st.dataframe(
+    display_projection.style.format({
+        "ICE vehicle": "₹{:,.0f}",
+        "EV": "₹{:,.0f}",
+        "Savings with EV": "₹{:,.0f}",
+    }),
+    use_container_width=True,
+    hide_index=True,
+)
+
+# Running cost chart
+chart_df = pd.DataFrame({
+    "Vehicle": ["ICE vehicle", "EV"],
+    "Fuel / energy": [ice_fuel_lifetime, ev_energy_lifetime],
+    "Maintenance": [ice_maintenance_lifetime, ev_maintenance_lifetime],
+})
+fig_cost = go.Figure()
+fig_cost.add_trace(go.Bar(
+    name="Fuel / electricity",
+    x=chart_df["Vehicle"],
+    y=chart_df["Fuel / energy"],
+))
+fig_cost.add_trace(go.Bar(
+    name="Maintenance",
+    x=chart_df["Vehicle"],
+    y=chart_df["Maintenance"],
+))
+fig_cost.update_layout(
+    barmode="stack",
+    title=f"Running cost over {ownership_years} year(s)",
+    yaxis_title="Cost (₹)",
+    xaxis_title="",
+    legend_title="",
+    height=390,
+)
+st.plotly_chart(fig_cost, use_container_width=True)
+
+# -----------------------------
+# Year-by-year cumulative savings
+# -----------------------------
+st.subheader("3. Year-by-year cumulative savings")
+year_rows = []
+cumulative_days = 0
+for year in range(1, ownership_years + 1):
+    cumulative_days += days_per_year
+    distance_to_date = daily_km * cumulative_days
+    ice_cost_to_date = ice_total_per_km * distance_to_date
+    ev_cost_to_date = ev_total_per_km * distance_to_date
+    year_rows.append({
+        "Year": f"Year {year}",
+        "Total distance (km)": distance_to_date,
+        "ICE running cost": ice_cost_to_date,
+        "EV running cost": ev_cost_to_date,
+        "Cumulative savings": ice_cost_to_date - ev_cost_to_date,
+    })
+
+year_df = pd.DataFrame(year_rows)
+st.dataframe(
+    year_df.style.format({
+        "Total distance (km)": "{:,.0f}",
+        "ICE running cost": "₹{:,.0f}",
+        "EV running cost": "₹{:,.0f}",
+        "Cumulative savings": "₹{:,.0f}",
+    }),
+    use_container_width=True,
+    hide_index=True,
+)
+
+fig_savings = px.line(
+    year_df,
+    x="Year",
+    y="Cumulative savings",
+    markers=True,
+    title="Cumulative running-cost savings from switching to an EV",
+)
+fig_savings.update_layout(
+    yaxis_title="Cumulative savings (₹)",
+    xaxis_title="",
+    height=380,
+)
+st.plotly_chart(fig_savings, use_container_width=True)
+
+# -----------------------------
+# Optional TCO / break-even
+# -----------------------------
+if include_purchase:
+    st.subheader("4. Purchase price and break-even")
+    extra_ev_upfront = ev_purchase - ice_purchase
+    if daily_savings > 0 and extra_ev_upfront > 0:
+        break_even_days = extra_ev_upfront / daily_savings
+        break_even_months = break_even_days / 30.4375
+        b1, b2, b3 = st.columns(3)
+        b1.metric("Extra EV upfront cost", inr(extra_ev_upfront))
+        b2.metric("Estimated break-even", f"{break_even_months:,.1f} months")
+        b3.metric("Net TCO savings at end", inr(lifetime_savings))
+        if break_even_days > total_days:
+            st.info("The EV does not recover its extra upfront cost within the selected ownership period.")
+        else:
+            st.success("The estimated running-cost savings recover the extra EV purchase price within the selected period.")
+    elif extra_ev_upfront <= 0:
+        st.info("The EV purchase price is not higher than the ICE purchase price, so there is no extra EV upfront cost to recover.")
+    else:
+        st.warning("A break-even period cannot be calculated because the EV does not currently produce daily running-cost savings.")
+
+# -----------------------------
+# Assumptions and notes
+# -----------------------------
+with st.expander("Calculation assumptions"):
+    st.write(
+        f"""
+        - ICE fuel cost per km = fuel price ÷ mileage = ₹{petrol_price:,.2f} ÷ {ice_mileage:,.2f}
+        - EV energy cost per km = (units per 100 km × electricity rate) ÷ 100
+        - Total running cost per km = fuel/energy cost per km + maintenance per km
+        - Monthly estimate uses 30 days.
+        - Annual and ownership-period estimates use {days_per_year} driving days per year.
+        - Purchase price, financing, insurance, battery replacement, resale value, taxes and inflation are excluded unless purchase prices are entered.
+        """
+    )
+
+st.caption(
+    "This is an estimate based on the inputs you provide. Actual costs can vary with "
+    "driving conditions, charging losses, service needs, fuel/electricity tariffs and usage."
+)
