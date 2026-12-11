@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
@@ -61,77 +60,99 @@ days_per_year = st.sidebar.number_input(
     value=365
 )
 
-st.sidebar.header("ICE vehicle")
+from pathlib import Path
+import hashlib
 
-ice_mileage = st.sidebar.number_input(
-    "ICE mileage (km per litre)",
-    min_value=0.1,
-    value=12.0,
-    step=0.5
-)
+raw = Path(__file__).with_name('vehicles.csv').read_bytes()
+import io
+catalog = pd.read_csv(io.BytesIO(raw)).fillna('')
+required = ['Manufacturer','Segment','Model','Variant','Fuel Type','Ex-showroom Price INR','Mileage','Mileage Unit','Payload kg']
+if not set(required).issubset(catalog.columns):
+    st.error('CSV missing columns: ' + ', '.join(sorted(set(required)-set(catalog.columns))))
+    st.stop()
+version = hashlib.sha256(raw).hexdigest()[:12]
 
-petrol_price = st.sidebar.number_input(
-    "Fuel price (₹ per litre)",
-    min_value=0.0,
-    value=96.0,
-    step=1.0
-)
+def select_vehicle(kind):
+    st.sidebar.header(kind + ' vehicle')
+    normalized = catalog['Fuel Type'].astype(str).str.lower().str.replace(r'\s+', '', regex=True)
+    allowed = {'electric', 'ev', 'bev'} if kind == 'EV' else {'diesel', 'petrol', 'cng+petrol'}
+    subset = catalog[normalized.isin(allowed)].copy()
+    key = kind + version
+    for field in ['Manufacturer', 'Segment', 'Model']:
+        options = sorted(subset[field].astype(str).unique())
+        selected = st.sidebar.selectbox(field, options, key=key+field, index=None, placeholder='Select '+field)
+        if selected is None:
+            return None, None
+        subset = subset[subset[field].astype(str)==selected]
+        key += '|'+selected
+    if kind == 'ICE':
+        options = list(subset.index)
+        idx = st.sidebar.selectbox('Variant', options, index=None, placeholder='Select variant', key=key+'variant',
+            format_func=lambda i: f"{subset.loc[i, 'Variant']} ({subset.loc[i, 'Fuel Type']})")
+        if idx is None:
+            return None, None
+    else:
+        if len(subset) != 1:
+            st.sidebar.error('Multiple EV records for this model. Please make EV models unique in vehicles.csv.')
+            return None, None
+        idx = subset.index[0]
+    row = subset.loc[idx].to_dict()
+    key += '|'+str(idx)
+    def number(field, label, step=1.0, minimum=0.0):
+        value = pd.to_numeric(row[field], errors='coerce')
+        return st.sidebar.number_input(label, min_value=minimum, value=None if pd.isna(value) or value < minimum else float(value), step=step, key=key+field)
+    details = row.copy()
+    details['Ex-showroom Price INR'] = number('Ex-showroom Price INR','Ex-showroom price (₹)',1000.0)
+    details['Payload kg'] = number('Payload kg','Payload (kg)')
+    unit = 'km/unit' if kind == 'EV' else ('km/kg' if str(row['Fuel Type']).lower().replace(' ', '') == 'cng+petrol' else 'km/l')
+    original = str(row['Mileage Unit']).strip().lower()
+    if kind == 'EV' and original == 'kwh/100 km':
+        v = pd.to_numeric(row['Mileage'], errors='coerce')
+        row['Mileage'] = 100/v if pd.notna(v) and v>0 else None
+    elif original != unit and not (kind == 'EV' and original == 'km/kwh'):
+        row['Mileage'] = None
+        st.sidebar.caption('Enter mileage in the displayed unit; range alone cannot be converted without battery or fuel capacity.')
+    details['Mileage'] = number('Mileage', ('Mileage' if kind == 'EV' else 'Mileage / range') + f' ({unit})',0.1,0.01)
+    details['Mileage Unit'] = unit
+    return details, key
 
-ice_maintenance = st.sidebar.number_input(
-    "ICE maintenance (₹ per km)",
-    min_value=0.0,
-    value=0.50,
-    step=0.05,
-    format="%.2f"
-)
+ice, ik = select_vehicle('ICE')
+if ice is not None:
+    fuel = 'CNG' if str(ice['Fuel Type']).lower().replace(' ', '') == 'cng+petrol' else str(ice['Fuel Type']).strip().title()
+    fuel_unit = 'kg' if fuel == 'CNG' else 'l'
+    expected = ice['Mileage Unit']
+    ice_mileage = ice['Mileage']
+    petrol_price = st.sidebar.number_input(f'Fuel price (₹/{fuel_unit})',min_value=0.0,value={'Petrol':111.0,'Diesel':97.0,'CNG':91.0}[fuel],key=ik+'price')
+    ice_maintenance = st.sidebar.number_input('ICE maintenance (₹/km)',min_value=0.0,value=0.50,step=0.05)
+ev, ek = select_vehicle('EV')
+if ev is not None:
+    ev_energy_per_100km = 100/ev['Mileage'] if ev['Mileage'] else None
+    electricity_price = st.sidebar.number_input('Electricity Cost (₹/unit)',min_value=0.0,value=13.0,step=0.5)
+    ev_maintenance = st.sidebar.number_input('EV maintenance (₹/km)',min_value=0.0,value=0.20,step=0.05)
+include_purchase = st.sidebar.checkbox('Include vehicle purchase price',value=True)
+if ice is None or ev is None:
+    st.info('Select an ICE vehicle and an EV using the sidebar to view the comparison.')
+    st.stop()
+ice_purchase = ice['Ex-showroom Price INR'] if include_purchase else 0.0
+ev_purchase = ev['Ex-showroom Price INR'] if include_purchase else 0.0
+def show_comparison():
+    st.subheader('Selected vehicle specifications')
+    comparison = pd.DataFrame({'ICE vehicle':ice,'EV':ev}).reindex(catalog.columns).drop(index=['Mileage','Mileage Unit'], errors='ignore')
+    comparison.loc['Operating fuel'] = [fuel,'Electric']
+    comparison.loc['Operating mileage'] = [
+        f'{ice_mileage:.2f} {expected}' if ice_mileage else 'Not available',
+        f'{100 / ev_energy_per_100km:.2f} km/unit' if ev_energy_per_100km else 'Not available',
+    ]
+    comparison.loc['Fuel / electricity price'] = [f'₹{petrol_price}/{fuel_unit}',f'₹{electricity_price}/unit']
+    comparison.loc['Maintenance (₹/km)'] = [ice_maintenance,ev_maintenance]
+    comparison = comparison.fillna('Not available').replace('', 'Not available').astype(str)
+    st.dataframe(comparison,use_container_width=True)
+    st.download_button('Download selected vehicle details',comparison.to_csv().encode('utf-8-sig'),'vehicle_comparison.csv','text/csv')
 
-st.sidebar.header("EV")
-
-ev_energy_per_100km = st.sidebar.number_input(
-    "EV energy use (units per 100 km)",
-    min_value=0.1,
-    value=25.0,
-    step=0.5
-)
-
-electricity_price = st.sidebar.number_input(
-    "Electricity price (₹ per unit)",
-    min_value=0.0,
-    value=13.0,
-    step=0.5
-)
-
-ev_maintenance = st.sidebar.number_input(
-    "EV maintenance (₹ per km)",
-    min_value=0.0,
-    value=0.20,
-    step=0.05,
-    format="%.2f"
-)
-
-st.sidebar.header("Optional purchase-cost comparison")
-
-include_purchase = st.sidebar.checkbox(
-    "Include vehicle purchase price"
-)
-
-ice_purchase = 0.0
-ev_purchase = 0.0
-
-if include_purchase:
-    ice_purchase = st.sidebar.number_input(
-        "ICE purchase price (₹)",
-        min_value=0.0,
-        value=800000.0,
-        step=10000.0
-    )
-
-    ev_purchase = st.sidebar.number_input(
-        "EV purchase price (₹)",
-        min_value=0.0,
-        value=1200000.0,
-        step=10000.0
-    )
+if not ice_mileage or not ev_energy_per_100km or ice_purchase is None or ev_purchase is None:
+    st.warning('Enter missing operating mileage, EV mileage and (if included) purchase prices to calculate costs.')
+    show_comparison()
+    st.stop()
 
 
 # -----------------------------
@@ -489,7 +510,7 @@ if include_purchase:
 
     if daily_savings > 0 and extra_ev_upfront > 0:
         break_even_days = extra_ev_upfront / daily_savings
-        break_even_months = break_even_days / 30.4375
+        break_even_months = break_even_days / (days_per_year / 12)
 
         b1, b2, b3 = st.columns(3)
 
@@ -543,8 +564,7 @@ with st.expander("Calculation assumptions"):
         - Total running cost per km = fuel/energy cost per km + maintenance per km
         - Monthly estimate uses 30 days.
         - Annual and ownership-period estimates use {days_per_year} driving days per year.
-        - Purchase price, financing, insurance, battery replacement, resale value,
-          taxes and inflation are excluded unless purchase prices are entered.
+        - Purchase price is included only when selected. Financing, insurance, battery replacement, resale value, taxes and inflation are excluded.
         """
     )
 
@@ -552,3 +572,7 @@ st.caption(
     "This is an estimate based on the inputs you provide. Actual costs can vary with "
     "driving conditions, charging losses, service needs, fuel/electricity tariffs and usage."
 )
+
+
+# Final vehicle comparison
+show_comparison()

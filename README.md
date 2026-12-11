@@ -1,67 +1,139 @@
 # ⚡ EV vs ICE Vehicle Cost Comparison Dashboard
 
-An interactive data analytics dashboard built using **Python and Streamlit** to compare the total running and ownership costs of Electric Vehicles (EVs) and Internal Combustion Engine (ICE) vehicles.
+An interactive Python and Streamlit dashboard for comparing the running costs and estimated total cost of ownership (TCO) of electric and internal combustion engine small commercial vehicles (SCVs) and pickups in India.
 
-The dashboard helps users understand how much money they can save by switching from a conventional fuel-powered vehicle to an electric vehicle over a selected ownership period.
+## Key features
 
-## 🚀 Key Features
+- Catalogue-driven vehicle selection with dependent dropdowns and no default vehicle selection.
+- Separate ICE and EV sections with fuel-based filtering.
+- Editable vehicle specifications, fuel prices, electricity tariffs and maintenance costs.
+- Configurable driving distance, ownership period and driving days per year.
+- Optional inclusion of vehicle purchase prices in ownership costs.
+- Interactive cost charts, cumulative savings and break-even analysis.
+- Final vehicle specification comparison and downloadable CSV.
 
-- **Interactive Cost Comparison:** Compare EV and ICE vehicle expenses in real time.
-- **Driving Assumptions:** Customize daily distance and ownership duration.
-- **Vehicle Purchase Cost:** Enter EV and ICE vehicle purchase prices.
-- **Fuel & Electricity Costs:** Adjust petrol prices, mileage, electricity rates, and energy consumption.
-- **Maintenance Comparison:** Include maintenance expenses per kilometre.
-- **5-Year Cost Projection:** Calculate long-term running costs and savings.
-- **Cumulative Savings Analysis:** Visualize year-by-year savings.
-- **Break-Even Calculator:** Estimate how long EV running-cost savings take to recover the additional purchase price.
-- **Data Visualization:** Interactive charts and financial summaries.
+## Installation and usage
 
-## 🛠️ Technologies Used
-
-- Python
-- Streamlit
-- Pandas
-- Plotly
-
-## 📊 Default Example
-
-Based on the sample vehicle data:
-
-| Parameter | ICE Vehicle | EV Vehicle |
-|---|---:|---:|
-| Daily Distance | 100 km | 100 km |
-| Fuel/Energy Cost | ₹8.00/km | ₹3.25/km |
-| Maintenance Cost | ₹0.50/km | ₹0.20/km |
-| Total Running Cost | ₹8.50/km | ₹3.45/km |
-| Daily Cost | ₹850 | ₹345 |
-| Annual Cost | ₹3,10,250 | ₹1,25,925 |
-| 5-Year Cost | ₹15,51,250 | ₹6,29,625 |
-
-**Estimated 5-Year Savings: ₹9,21,625**
-
-## Run the application
+Install Python and run the following commands from the project directory:
 
 ```bash
-streamlit run ev_vs_ice_dashboard.py
+pip install -r requirements.txt
+streamlit run app.py
 ```
 
-The dashboard will open in your default web browser.
+Open the local URL displayed by Streamlit in your browser.
 
-## 🎯 Project Objective
+## Driving assumptions
 
-The main objective of this project is to provide a simple financial comparison between electric and conventional vehicles, helping users make informed vehicle-purchasing decisions through interactive data analysis and long-term cost projections.
+| Parameter | Default | Allowed range |
+|---|---:|---:|
+| Daily distance | 100 km | 1–2,000 km |
+| Ownership period | 5 years | 1–15 years |
+| Driving days per year | 365 | 1–366 |
 
-## 🔮 Future Enhancements
+All three assumptions are editable in the sidebar.
 
-- Petrol and electricity price inflation forecasting.
-- Battery replacement cost estimation.
-- Vehicle resale value comparison.
-- Loan EMI and interest calculations.
-- Insurance and annual servicing costs.
-- Advanced Total Cost of Ownership (TCO) analysis.
+## ICE vehicle selection
+
+Select the vehicle using the following dependent dropdowns:
+
+**Manufacturer → Segment → Model → Variant (Fuel Type)**
+
+Only Diesel, Petrol and CNG+Petrol vehicles are included. The variant dropdown displays the corresponding fuel type in brackets. CNG+Petrol vehicles are evaluated using CNG; petrol-mode operation is not separately selectable.
+
+After selection, the following values are populated from the catalogue or operating-cost defaults and can be edited:
+
+- Ex-showroom price (₹)
+- Payload (kg)
+- Mileage / range (km/l or km/kg, as appropriate)
+- Fuel price (₹/l or ₹/kg, as appropriate)
+- ICE maintenance (₹/km)
+
+## EV vehicle selection
+
+**Manufacturer → Segment → Model**
+
+Only electric vehicles are included. There are no separate variant or fuel type dropdowns. Each EV model must have a unique record within its manufacturer and segment.
+
+Editable values:
+
+- Ex-showroom price (₹)
+- Payload (kg)
+- Mileage (km/unit, equivalent to km/kWh)
+- Electricity Cost (₹/unit)
+- EV maintenance (₹/km)
+
+## Default operating costs
+
+| Parameter | Default |
+|---|---:|
+| Petrol | ₹111/l |
+| Diesel | ₹97/l |
+| CNG | ₹91/kg |
+| Electricity | ₹13/unit |
+| ICE maintenance | ₹0.50/km |
+| EV maintenance | ₹0.20/km |
+
+These are configurable assumptions, not live market prices.
+
+The **Include vehicle purchase price** checkbox appears at the end of the sidebar and is checked by default. Uncheck it to compare running costs without purchase prices.
+
+## Dashboard outputs
+
+After both vehicles are selected and required numeric inputs are available, the dashboard displays:
+
+1. Daily EV savings, ownership-period running-cost savings, total distance and savings per kilometre.
+2. Per-kilometre and daily running-cost breakdowns.
+3. Ownership-period cost projection and stacked running-cost chart.
+4. Year-by-year cumulative running costs, savings and line chart.
+5. Purchase price and break-even analysis when purchase prices are included.
+6. Calculation assumptions and the final selected vehicle comparison table.
+
+The final table includes catalogue details, edited specifications, operating fuel, operating mileage with its unit, fuel/electricity price and maintenance cost. Mileage and its unit appear together rather than in separate rows. Use **Download selected vehicle details** to export the comparison as a CSV.
+
+## Calculation methodology
+
+- Total distance = daily distance × driving days per year × ownership years.
+- ICE fuel cost per km = fuel price ÷ mileage (using matching litre or kilogram units).
+- EV electricity cost per km = electricity price ÷ mileage in km/unit.
+- Running cost per km = fuel or electricity cost per km + maintenance cost per km.
+- Ownership-period running cost = running cost per km × total distance.
+- Estimated TCO = ownership-period running cost + ex-showroom price (when enabled).
+- EV savings = ICE cost − EV cost, using the corresponding running-cost or TCO basis.
+- Break-even driving days = additional EV purchase cost ÷ daily running-cost savings, when both are positive. Estimated months use driving days per year divided by 12.
+
+## Vehicle catalogue
+
+The application automatically reads `vehicles.csv` from the same directory as `app.py`. There is no CSV upload control. To update the catalogue, replace this file while preserving the required headers:
+
+```csv
+Manufacturer,Segment,Model,Variant,Fuel Type,Ex-showroom Price INR,Mileage,Mileage Unit,Payload kg
+```
+
+Prices are in INR and payload is in kilograms. Use `km/l` for petrol/diesel, `km/kg` for CNG+Petrol, and `km/unit` or `km/kWh` for EV mileage. EV consumption supplied as `kWh/100 km` is converted to km/unit. Range per charge alone cannot establish energy efficiency; enter a suitable mileage manually if necessary. Missing or incompatible numeric values are not invented. Enter missing required values in the sidebar before calculating costs.
+
+The catalogue includes vehicles from Mahindra & Mahindra Group, Tata Motors, Ashok Leyland and Maruti Suzuki. Specifications and prices may vary by variant, location and date; verify them before making purchasing decisions.
+
+## Project structure
+
+```text
+.
+├── app.py            # Streamlit application and cost calculations
+├── vehicles.csv      # Vehicle catalogue
+├── requirements.txt  # Python dependencies
+└── README.md         # Project documentation
+```
+
+## Technologies used
+
+Python, Streamlit, Pandas and Plotly.
+
+## Limitations and future enhancements
+
+The dashboard estimates purchase and running costs using constant user-provided rates. Financing, insurance, taxes, battery replacement, resale value and inflation are excluded. Actual mileage and costs vary with payload, driving conditions, charging losses and maintenance requirements. Payload is displayed for comparison but does not directly adjust the cost calculations.
+
+Future enhancements could include financing and insurance, battery replacement and resale value, fuel-price inflation and payload-adjusted efficiency.
 
 ---
 
 **Developed using Python | Streamlit | Pandas | Plotly**
-
-*Making vehicle cost comparisons smarter through data analytics.*

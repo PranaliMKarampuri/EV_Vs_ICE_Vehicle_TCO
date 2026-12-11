@@ -1,0 +1,71 @@
+﻿Manufacturer,Segment,Model,Variant,Fuel Type,Ex-showroom Price INR,Mileage,Mileage Unit,Payload kg
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,Model range,Diesel,983500,14,km/l,1355
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,MS CBC,Diesel,919000,14,km/l,1155
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,MS FB,Diesel,970000,14,km/l,1275
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,PS FB,Diesel,975000,14,km/l,1275
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,PS FB AC,Diesel,999000,14,km/l,1275
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,4WD CBC,Diesel,950000,14,km/l,1010
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,4WD,Diesel,973000,14,km/l,1010
+Mahindra & Mahindra,Pickup,Bolero Pik-Up,4WD AC,Diesel,999000,14,km/l,1010
+Mahindra & Mahindra,SCV,Supro Profittruck Maxi,LX,Diesel,685000,22,km/l,1050
+Mahindra & Mahindra,SCV,Supro Profittruck Maxi,VX,Diesel,712000,22,km/l,1050
+Mahindra & Mahindra,SCV,Supro Profittruck Maxi,ZX,Diesel,743000,22,km/l,1050
+Mahindra & Mahindra,SCV,Supro CNG Duo,Duo,CNG+Petrol,632000,23,km/kg,750
+Mahindra & Mahindra,Pickup,Bolero Maxx Pik-Up HD,HD 1.3,Diesel,940000,17,km/l,1300
+Mahindra & Mahindra,Pickup,Bolero Maxx Pik-Up HD,HD 1.7,Diesel,950000,17,km/l,1700
+Mahindra & Mahindra,Pickup,Bolero Maxx Pik-Up HD,HD 1.7L,Diesel,968000,17,km/l,1700
+Mahindra & Mahindra,Pickup,Bolero Maxx Pik-Up HD,HD 2.0L,Diesel,1035000,17,km/l,2000
+Mahindra & Mahindra,Pickup,Veero,V2 XL CBC,Diesel,799000,18,km/l,1575
+Mahindra & Mahindra,Pickup,Veero,V2 XL SD,Diesel,849000,18,km/l,1575
+Mahindra & Mahindra,Pickup,Veero,V2 XXL CBC,Diesel,854000,18,km/l,1575
+Mahindra & Mahindra,Pickup,Veero,V2 XXL SD,Diesel,869000,18,km/l,1575
+Mahindra & Mahindra,Pickup,Veero,V2 XXL HD,Diesel,889000,18,km/l,1575
+Mahindra & Mahindra,Pickup,Veero,V4 XXL SD,Diesel,899000,18,km/l,1575
+Mahindra & Mahindra,Pickup,Veero,V6 XXL SD,Diesel,956000,18,km/l,1575
+Mahindra & Mahindra,SCV,Jeeto Strong,Diesel,Diesel,528000,32,km/l,815
+Mahindra & Mahindra,SCV,Jeeto Strong,CNG+Petrol,CNG+Petrol,555000,35,km/kg,750
+Tata Motors,SCV,Ace Pro,Petrol,Petrol,399000,19,km/l,750
+Tata Motors,SCV,Ace Pro,Bi-Fuel,CNG+Petrol,551000,32,km/kg,750
+Tata Motors,SCV,Ace Pro,EV,Electric,700000,11,km/unit,750
+Tata Motors,Pickup,Intra,V10,Diesel,710000,17,km/l,1000
+Tata Motors,Pickup,Intra,V20 Bi-Fuel,CNG+Petrol,835000,17,km/kg,1000
+Tata Motors,Pickup,Intra,V30,Diesel,805000,16,km/l,1300
+Tata Motors,Pickup,Intra,V30 Gold,Diesel,805000,18,km/l,1500
+Tata Motors,Pickup,Intra,V50,Diesel,880000,18,km/l,1500
+Tata Motors,Pickup,Intra,V50 Gold,Diesel,880000,20,km/l,1700
+Tata Motors,Pickup,Intra,V70,Diesel,986000,14,km/l,1700
+Tata Motors,Pickup,Intra,EV Pickup,Electric,1195000,7,km/unit,1750
+Tata Motors,Pickup,Yodha,1200,Diesel,960000,13,km/l,1200
+Tata Motors,Pickup,Yodha,Single Cab,Diesel,974000,13,km/l,1450
+Tata Motors,Pickup,Yodha,4x2,Diesel,1074000,13,km/l,1570
+Tata Motors,Pickup,Yodha,4x4,Diesel,1035000,12,km/l,1135
+Tata Motors,SCV,Ace,Gold Plus Diesel CBC BS6,Diesel,642902,22,km/l,900
+Tata Motors,SCV,Ace,Gold Petrol,Petrol,550000,22,km/l,805
+Tata Motors,SCV,Ace,Gold CNG,CNG+Petrol,644000,21,km/kg,637.5
+Tata Motors,SCV,Ace,Gold CNG 2.0,CNG+Petrol,660000,23,km/kg,800
+Ashok Leyland,SCV,Saathi,Model listing,Diesel,645000,20,km/l,1120
+Ashok Leyland,SCV,Dost XL,Model listing,Diesel,790000,20,km/l,1400
+Ashok Leyland,SCV,Dost Plus XL,Model listing,Diesel,820000,19,km/l,1500
+Ashok Leyland,SCV,Dost CNG,Model listing,CNG+Petrol,815000,16,km/kg,1208
+Ashok Leyland,SCV,Dost Plus XL CNG,Model listing,CNG+Petrol,865000,14,km/kg,1400
+Ashok Leyland,SCV,Dost Twin Fuel,Model listing,CNG+Petrol,820000,16,km/kg,1208
+Ashok Leyland,SCV,Dost Plus XL Twin Fuel,Model listing,CNG+Petrol,875000,16,km/kg,1490
+Ashok Leyland,SCV,Bada Dost,i2,Diesel,885000,14,km/l,1425
+Ashok Leyland,SCV,Bada Dost,i3+,Diesel,980000,14,km/l,1347.5
+Ashok Leyland,SCV,Bada Dost,i3+ LNT,Diesel,980000,14,km/l,1347.5
+Ashok Leyland,SCV,Bada Dost,i3+ XL,Diesel,1010000,14,km/l,1315
+Ashok Leyland,SCV,Bada Dost,i4,Diesel,980000,15,km/l,1842.5
+Ashok Leyland,SCV,Bada Dost,i5,Diesel,981000,15,km/l,1971
+Ashok Leyland,SCV,Bada Dost,i5 XL,Diesel,1022000,15,km/l,2125
+Ashok Leyland,SCV,Bada Dost,i5+,Diesel,1040000,15,km/l,2125
+Ashok Leyland,SCV,Bada Dost,i6,Diesel,1099000,14,km/l,2462
+Ashok Leyland,SCV,Bada Dost,CNG+Petrol,CNG+Petrol,900000,14,km/kg,1246
+Maruti Suzuki,SCV,Super Carry,Petrol STD,Petrol,546300,18,km/l,750
+Maruti Suzuki,SCV,Super Carry,Petrol Cab Chassis,Petrol,511100,18,km/l,750
+Maruti Suzuki,SCV,Super Carry,CNG STD,CNG+Petrol,610000,23,km/kg,630
+Maruti Suzuki,SCV,Super Carry,CNG Cab Chassis,CNG+Petrol,610000,23,km/kg,630
+Mahindra & Mahindra,SCV / Pickup,Veero,CNG model range,CNG+Petrol,840000,19,km/kg,1450
+Mahindra & Mahindra,SCV / Pickup,Bolero Maxx Pik-Up HD,1.9 CNG,CNG+Petrol,1119000,19,km/kg,1850
+Mahindra & Mahindra,SCV / Pickup,Bolero Maxx Pik-Up City,Diesel model range,Diesel,843000,17,km/l,1400
+Mahindra & Mahindra,SCV / Pickup,Supro Profittruck Mini,LX CBC,Diesel,701000,22,km/l,850
+Mahindra & Mahindra,SCV / Pickup,Jeeto,Plus Petrol,Petrol,472000,21,km/l,715
