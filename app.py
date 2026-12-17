@@ -21,7 +21,9 @@ html { font-size: 17px !important; }
 [data-testid="stSidebar"] [data-baseweb="select"] {
     font-size: 1rem !important;
 }
-[data-testid="stDataFrame"] { zoom: 1.06; }
+/* Keep native data grids inside their parent containers. Browser zoom on a grid
+   changes its visual width after Streamlit measures it and can overlap columns. */
+[data-testid="stDataFrame"] { min-width: 0; max-width: 100%; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -435,67 +437,113 @@ elif daily_savings == 0:
 # -----------------------------
 st.subheader("1. Running-cost breakdown")
 
-left, right = st.columns(2)
+per_km_df = pd.DataFrame({
+    "Cost component": ["Fuel / energy", "Maintenance", "Total running cost"],
+    "ICE vehicle": [ice_fuel_per_km, ice_maintenance, ice_total_per_km],
+    "EV": [ev_energy_cost_per_km, ev_maintenance, ev_total_per_km],
+})
 
-with left:
-    st.markdown("**Cost per kilometre**")
+daily_df = pd.DataFrame({
+    "Cost component": ["Fuel / energy", "Maintenance", "Total daily cost"],
+    "ICE vehicle": [ice_daily_fuel, ice_daily_maintenance, ice_daily_total],
+    "EV": [ev_daily_energy, ev_daily_maintenance, ev_daily_total],
+})
 
-    per_km_df = pd.DataFrame({
-        "Cost component": [
-            "Fuel / energy",
-            "Maintenance",
-            "Total running cost"
-        ],
-        "ICE vehicle": [
-            ice_fuel_per_km,
-            ice_maintenance,
-            ice_total_per_km
-        ],
-        "EV": [
-            ev_energy_cost_per_km,
-            ev_maintenance,
-            ev_total_per_km
-        ],
-    })
 
-    st.dataframe(
-        per_km_df.style.format({
-            "ICE vehicle": "₹{:.2f}",
-            "EV": "₹{:.2f}",
-        }),
-        use_container_width=True,
-        hide_index=True
+def running_cost_tables_html(per_km, daily):
+    """Responsive, equal-width cost tables that cannot overlap their neighbours."""
+    from html import escape
+
+    def table_html(heading, data):
+        header = "".join(f'<th scope="col">{escape(str(col))}</th>' for col in data.columns)
+        rows = []
+        for label, ice_value, ev_value in data.itertuples(index=False, name=None):
+            rows.append(
+                f'<tr><th scope="row">{escape(str(label))}</th>'
+                f'<td>₹{ice_value:,.2f}</td><td>₹{ev_value:,.2f}</td></tr>'
+            )
+        return (
+            '<div class="running-cost-panel">'
+            f'<h4>{escape(heading)}</h4>'
+            '<table class="running-cost-table">'
+            '<colgroup><col style="width:46%"><col style="width:27%"><col style="width:27%"></colgroup>'
+            f'<thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+        )
+
+    styles = """
+<style>
+.running-cost-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+    gap: 1.25rem;
+    width: 100%;
+    min-width: 0;
+    align-items: start;
+}
+.running-cost-panel { min-width: 0; max-width: 100%; }
+.running-cost-panel h4 {
+    margin: 0 0 0.85rem;
+    padding: 0;
+    font-size: 1.06rem;
+    font-weight: 650;
+    color: inherit;
+}
+.running-cost-grid .running-cost-table {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    table-layout: fixed;
+    box-sizing: border-box;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 9px;
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.45;
+    color: inherit;
+}
+.running-cost-grid .running-cost-table th,
+.running-cost-grid .running-cost-table td {
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0.65rem 0.7rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-right: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    color: inherit;
+    background: transparent;
+}
+.running-cost-grid .running-cost-table tr > :last-child { border-right: 0; }
+.running-cost-grid .running-cost-table tbody tr:last-child > * {
+    border-bottom: 0;
+    font-weight: 650;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.running-cost-grid .running-cost-table thead th {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    font-weight: 650;
+}
+.running-cost-grid .running-cost-table th { text-align: left; }
+.running-cost-grid .running-cost-table td {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.running-cost-grid .running-cost-table tbody th { font-weight: 400; }
+</style>
+"""
+    return (
+        styles + '<div class="running-cost-grid">'
+        + table_html("Cost per kilometre", per_km)
+        + table_html("Daily cost", daily)
+        + "</div>"
     )
 
-with right:
-    st.markdown("**Daily cost**")
 
-    daily_df = pd.DataFrame({
-        "Cost component": [
-            "Fuel / energy",
-            "Maintenance",
-            "Total daily cost"
-        ],
-        "ICE vehicle": [
-            ice_daily_fuel,
-            ice_daily_maintenance,
-            ice_daily_total
-        ],
-        "EV": [
-            ev_daily_energy,
-            ev_daily_maintenance,
-            ev_daily_total
-        ],
-    })
-
-    st.dataframe(
-        daily_df.style.format({
-            "ICE vehicle": "₹{:,.2f}",
-            "EV": "₹{:,.2f}",
-        }),
-        use_container_width=True,
-        hide_index=True
-    )
+st.markdown(running_cost_tables_html(per_km_df, daily_df), unsafe_allow_html=True)
 
 
 # -----------------------------
