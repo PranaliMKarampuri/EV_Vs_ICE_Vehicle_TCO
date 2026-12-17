@@ -9,8 +9,8 @@ An interactive Python and Streamlit dashboard for comparing the running costs an
 - Editable vehicle specifications, fuel prices, electricity tariffs and maintenance costs.
 - Configurable driving distance, ownership period and driving days per year.
 - Optional inclusion of vehicle purchase prices in ownership costs.
-- Interactive cost charts, cumulative savings and break-even analysis.
-- Final vehicle specification comparison and downloadable CSV.
+- Interactive cost charts, cumulative savings and break-even analysis, with slightly larger dashboard text for readability.
+- Final vehicle specification comparison with side-by-side vehicle photos and a formatted Excel download.
 
 ## Installation and usage
 
@@ -89,7 +89,7 @@ After both vehicles are selected and required numeric inputs are available, the 
 5. Purchase price and break-even analysis when purchase prices are included.
 6. Calculation assumptions and the final selected vehicle comparison table.
 
-The final table includes catalogue details, edited specifications, operating fuel, operating mileage with its unit, fuel/electricity price and maintenance cost. Mileage and its unit appear together rather than in separate rows. Use **Download selected vehicle details** to export the comparison as a CSV.
+The final table includes catalogue details, edited specifications, operating fuel, operating mileage with its unit, fuel/electricity price and maintenance cost. Mileage and its unit appear together rather than in separate rows. Vehicle images appear in the first row of the bordered, highlighted comparison table. **Download comparison** exports a styled .xlsx file by default, with larger fonts, bold highlighted headers, borders, alternating row colours, spacing, and clickable vehicle photo links. This is the only comparison download button; the underlying vehicle catalogue remains a CSV file.
 
 ## Calculation methodology
 
@@ -107,8 +107,10 @@ The final table includes catalogue details, edited specifications, operating fue
 The application automatically reads `vehicles.csv` from the same directory as `app.py`. There is no CSV upload control. To update the catalogue, replace this file while preserving the required headers:
 
 ```csv
-Manufacturer,Segment,Model,Variant,Fuel Type,Ex-showroom Price INR,Mileage,Mileage Unit,Payload kg
+Manufacturer,Segment,Model,Variant,Fuel Type,Ex-showroom Price INR,Mileage,Mileage Unit,Payload kg,Image URL
 ```
+
+Image URL contains a direct HTTPS photo link for each vehicle. Manufacturer and automotive publication photos are representative of the selected model or variant; trims, colours and body styles may differ. External image hosts may change or block hotlinks. If a thumbnail fails to display, use its Open photo link or replace that URL in the catalogue. The Excel download contains clickable links instead of embedded photos.
 
 Prices are in INR and payload is in kilograms. Use `km/l` for petrol/diesel, `km/kg` for CNG+Petrol, and `km/unit` or `km/kWh` for EV mileage. EV consumption supplied as `kWh/100 km` is converted to km/unit. Range per charge alone cannot establish energy efficiency; enter a suitable mileage manually if necessary. Missing or incompatible numeric values are not invented. Enter missing required values in the sidebar before calculating costs.
 
@@ -126,7 +128,7 @@ The catalogue includes vehicles from Mahindra & Mahindra Group, Tata Motors, Ash
 
 ## Technologies used
 
-Python, Streamlit, Pandas and Plotly.
+Python, Streamlit, Pandas, Plotly and XlsxWriter (formatted Excel export).
 
 ## Limitations and future enhancements
 

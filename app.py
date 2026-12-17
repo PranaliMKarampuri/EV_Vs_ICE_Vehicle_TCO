@@ -8,6 +8,23 @@ st.set_page_config(
     layout="wide",
 )
 
+# Slightly larger dashboard typography, including sidebar controls and data grids.
+# Plotly chart text is adjusted separately in each chart layout.
+st.markdown("""
+<style>
+html { font-size: 17px !important; }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p {
+    font-size: 1rem !important;
+}
+[data-testid="stSidebar"] input,
+[data-testid="stSidebar"] [data-baseweb="select"] {
+    font-size: 1rem !important;
+}
+[data-testid="stDataFrame"] { zoom: 1.06; }
+</style>
+""", unsafe_allow_html=True)
+
 # -----------------------------
 # Helpers
 # -----------------------------
@@ -135,9 +152,163 @@ if ice is None or ev is None:
     st.stop()
 ice_purchase = ice['Ex-showroom Price INR'] if include_purchase else 0.0
 ev_purchase = ev['Ex-showroom Price INR'] if include_purchase else 0.0
+def valid_image_url(value):
+    """Only allow ordinary HTTPS photo links (never HTML or local files)."""
+    from urllib.parse import urlsplit
+    url = str(value or "").strip()
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+            return url
+    except ValueError:
+        pass
+    return ""
+
+
+def formatted_comparison_html(comparison, vehicles):
+    """Render a readable, bordered comparison with model photos in the first row."""
+    from html import escape
+
+    def image_cell(value, vehicle):
+        url = valid_image_url(value)
+        name = f"{vehicle.get('Manufacturer', '')} {vehicle.get('Model', '')} {vehicle.get('Variant', '')}".strip()
+        if not url:
+            return '<span class="vehicle-photo-missing">Photo not available</span>'
+        safe_url = escape(url, quote=True)
+        safe_name = escape(name, quote=True)
+        return (
+            f'<a href="{safe_url}" target="_blank" rel="noopener noreferrer">'
+            f'<img src="{safe_url}" alt="{safe_name} – representative vehicle photo" '
+            'referrerpolicy="no-referrer" loading="lazy"></a>'
+            f'<a class="vehicle-photo-link" href="{safe_url}" target="_blank" '
+            'rel="noopener noreferrer">Open photo</a>'
+        )
+
+    labels = ["Specification", *comparison.columns]
+    header = "".join(f'<th scope="col">{escape(label)}</th>' for label in labels)
+    rows = []
+    for label, values in comparison.iterrows():
+        is_image = label == "Image URL"
+        content = (
+            [image_cell(value, vehicle) for value, vehicle in zip(values, vehicles)]
+            if is_image else [escape(str(value)) for value in values]
+        )
+        row_label = "Vehicle photo" if is_image else escape(str(label))
+        row_class = ' class="photo-row"' if is_image else ""
+        cells = "".join(f"<td>{value}</td>" for value in content)
+        rows.append(f'<tr{row_class}><th scope="row">{row_label}</th>{cells}</tr>')
+
+    return """
+<style>
+.vehicle-comparison-wrap { width: 100%; overflow-x: auto; border-radius: 12px; }
+.vehicle-comparison {
+    border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 480px;
+    font-size: 1rem; line-height: 1.5; background: #fff; color: #243546;
+    border: 1px solid #b8c7d4;
+}
+.vehicle-comparison th, .vehicle-comparison td {
+    border: 1px solid #ccd7e0; padding: 12px 15px; text-align: left;
+    vertical-align: middle; overflow-wrap: anywhere;
+}
+.vehicle-comparison thead th {
+    background: #233b50; color: #fff; font-weight: 700; text-align: center;
+    font-size: 1.08rem;
+}
+.vehicle-comparison thead th:first-child { width: 28%; text-align: left; }
+.vehicle-comparison thead th:nth-child(2) { border-top: 4px solid #c8793e; }
+.vehicle-comparison thead th:nth-child(3) { border-top: 4px solid #189577; }
+.vehicle-comparison tbody th {
+    background: #edf3f7; font-weight: 650; color: #233b50;
+}
+.vehicle-comparison tbody tr:nth-child(even) td { background: #f6f8fb; }
+.vehicle-comparison tbody .photo-row td { text-align: center; background: #fff; }
+.vehicle-comparison img {
+    display: block; width: 100%; max-width: 360px; height: 175px;
+    margin: 0 auto 6px; object-fit: contain; border-radius: 7px;
+    background: #fff;
+}
+.vehicle-comparison .vehicle-photo-link {
+    display: inline-block; color: #28658e; text-decoration: underline; font-size: 0.88rem;
+}
+.vehicle-comparison .vehicle-photo-missing { color: #64748b; font-size: 0.95rem; }
+@media (max-width: 700px) {
+    .vehicle-comparison th, .vehicle-comparison td { padding: 9px; }
+    .vehicle-comparison img { height: 110px; }
+}
+</style>
+""" + '<div class="vehicle-comparison-wrap"><table class="vehicle-comparison"><thead><tr>' + header + '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
+
+
+def comparison_excel(comparison):
+    """Make a formatted Excel snapshot, using live photo hyperlinks rather than hotlinking images into the workbook."""
+    import xlsxwriter
+
+    output = io.BytesIO()
+    with xlsxwriter.Workbook(output, {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False}) as workbook:
+        sheet = workbook.add_worksheet("Vehicle comparison")
+        sheet.hide_gridlines(2)
+        sheet.set_column(0, 0, 35)
+        sheet.set_column(1, 2, 46)
+        sheet.set_landscape()
+        sheet.set_paper(9)
+        sheet.fit_to_pages(1, 1)
+        sheet.set_margins(0.25, 0.25, 0.25, 0.25)
+        sheet.freeze_panes(1, 1)
+        base = {"font_name": "Calibri", "font_size": 12, "border": 1,
+                "border_color": "#D0DCE5", "valign": "vcenter", "text_wrap": True}
+        heading = workbook.add_format({**base, "bold": True, "font_color": "#FFFFFF",
+                                       "bg_color": "#233B50", "align": "center"})
+        ice_heading = workbook.add_format({**base, "bold": True, "font_color": "#FFFFFF",
+                                           "bg_color": "#9E522A", "align": "center"})
+        ev_heading = workbook.add_format({**base, "bold": True, "font_color": "#FFFFFF",
+                                          "bg_color": "#196B5D", "align": "center"})
+        label_format = workbook.add_format({**base, "bold": True, "bg_color": "#EAF1F6",
+                                            "font_color": "#233B50"})
+        value_formats = [
+            workbook.add_format({**base, "bg_color": color, "font_color": "#243546"})
+            for color in ("#FFFFFF", "#F6F8FB")
+        ]
+        price_formats = [
+            workbook.add_format({**base, "bg_color": color, "font_color": "#243546",
+                                 "align": "right", "num_format": '"₹"#,##0.00'})
+            for color in ("#FFFFFF", "#F6F8FB")
+        ]
+        numeric_formats = [
+            workbook.add_format({**base, "bg_color": color, "font_color": "#243546",
+                                 "align": "right", "num_format": "#,##0.##"})
+            for color in ("#FFFFFF", "#F6F8FB")
+        ]
+        link = workbook.add_format({**base, "font_color": "#24648C", "underline": True,
+                                    "bg_color": "#FFFFFF"})
+        sheet.set_row(0, 31)
+        for col, (label, fmt) in enumerate(zip(["Specification", *comparison.columns], [heading, ice_heading, ev_heading])):
+            sheet.write(0, col, label, fmt)
+        for row, (label, values) in enumerate(comparison.iterrows(), 1):
+            sheet.write_string(row, 0, "Vehicle photo (link)" if label == "Image URL" else str(label), label_format)
+            sheet.set_row(row, 30)
+            for col, value in enumerate(values, 1):
+                fmt = value_formats[(row - 1) % 2]
+                if label == "Image URL" and valid_image_url(value):
+                    sheet.write_url(row, col, valid_image_url(value), link, "Open vehicle photo")
+                elif label in ("Ex-showroom Price INR", "Payload kg", "Maintenance (₹/km)"):
+                    num = pd.to_numeric(value, errors="coerce")
+                    if pd.notna(num):
+                        fmt = price_formats[(row - 1) % 2] if label != "Payload kg" else numeric_formats[(row - 1) % 2]
+                        sheet.write_number(row, col, float(num), fmt)
+                    else:
+                        sheet.write_string(row, col, str(value), fmt)
+                else:
+                    sheet.write_string(row, col, str(value), fmt)
+        sheet.print_area(0, 0, len(comparison), 2)
+    return output.getvalue()
+
+
 def show_comparison():
     st.subheader('Selected vehicle specifications')
     comparison = pd.DataFrame({'ICE vehicle':ice,'EV':ev}).reindex(catalog.columns).drop(index=['Mileage','Mileage Unit'], errors='ignore')
+    if 'Image URL' not in comparison.index:
+        comparison.loc['Image URL'] = ['', '']
+    comparison = comparison.reindex(['Image URL'] + [x for x in comparison.index if x != 'Image URL'])
     comparison.loc['Operating fuel'] = [fuel,'Electric']
     comparison.loc['Operating mileage'] = [
         f'{ice_mileage:.2f} {expected}' if ice_mileage else 'Not available',
@@ -145,9 +316,27 @@ def show_comparison():
     ]
     comparison.loc['Fuel / electricity price'] = [f'₹{petrol_price}/{fuel_unit}',f'₹{electricity_price}/unit']
     comparison.loc['Maintenance (₹/km)'] = [ice_maintenance,ev_maintenance]
-    comparison = comparison.fillna('Not available').replace('', 'Not available').astype(str)
-    st.dataframe(comparison,use_container_width=True)
-    st.download_button('Download selected vehicle details',comparison.to_csv().encode('utf-8-sig'),'vehicle_comparison.csv','text/csv')
+    comparison = comparison.fillna('Not available').replace('', 'Not available')
+    comparison.index.name = 'Specification'
+    display = comparison.copy()
+    for col in display.columns:
+        price = pd.to_numeric(display.loc['Ex-showroom Price INR', col], errors='coerce')
+        payload = pd.to_numeric(display.loc['Payload kg', col], errors='coerce')
+        if pd.notna(price):
+            display.loc['Ex-showroom Price INR', col] = f'₹{price:,.0f}'
+        if pd.notna(payload):
+            display.loc['Payload kg', col] = f'{payload:,.2f}'.rstrip('0').rstrip('.')
+        display.loc['Maintenance (₹/km)', col] = f'₹{float(display.loc["Maintenance (₹/km)", col]):.2f}'
+    st.markdown(formatted_comparison_html(display, (ice, ev)), unsafe_allow_html=True)
+    st.caption('Representative model photos; colours, body styles and individual trims may differ. If a photo does not load, use its Open photo link.')
+    st.download_button(
+        'Download comparison',
+        comparison_excel(comparison),
+        'vehicle_comparison.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        use_container_width=True,
+    )
+
 
 if not ice_mileage or not ev_energy_per_100km or ice_purchase is None or ev_purchase is None:
     st.warning('Enter missing operating mileage, EV mileage and (if included) purchase prices to calculate costs.')
@@ -409,6 +598,12 @@ fig_cost.add_trace(go.Bar(
 ))
 
 fig_cost.update_layout(
+    font=dict(size=15),
+    title_font=dict(size=19),
+    legend=dict(font=dict(size=14), title=dict(font=dict(size=15))),
+    xaxis=dict(tickfont=dict(size=14), title_font=dict(size=15)),
+    yaxis=dict(tickfont=dict(size=14), title_font=dict(size=15)),
+    hoverlabel=dict(font_size=15),
     barmode="stack",
     title=f"Running cost over {ownership_years} year(s)",
     yaxis_title="Cost (₹)",
@@ -487,6 +682,12 @@ fig_savings.add_trace(go.Scatter(
 ))
 
 fig_savings.update_layout(
+    font=dict(size=15),
+    title_font=dict(size=19),
+    legend=dict(font=dict(size=14), title=dict(font=dict(size=15))),
+    xaxis=dict(tickfont=dict(size=14), title_font=dict(size=15)),
+    yaxis=dict(tickfont=dict(size=14), title_font=dict(size=15)),
+    hoverlabel=dict(font_size=15),
     title="Cumulative running cost: ICE vs EV",
     yaxis_title="Cumulative running cost (₹)",
     xaxis_title="Ownership period",
